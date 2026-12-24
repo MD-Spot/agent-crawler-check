@@ -1,0 +1,56 @@
+{
+  "name": "agent-crawler-check",
+  "version": "0.1.0",
+  "description": "Check AI crawler access, llms.txt, and Markdown agent-readiness for any domain or URL.",
+  "type": "module",
+  "license": "MIT",
+  "author": "mdspot",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MD-Spot/agent-crawler-check.git"
+  },
+  "homepage": "https://github.com/MD-Spot/agent-crawler-check#readme",
+  "bugs": {
+    "url": "https://github.com/MD-Spot/agent-crawler-check/issues"
+  },
+  "keywords": [
+    "ai",
+    "crawler",
+    "robots.txt",
+    "llms.txt",
+    "markdown",
+    "geo",
+    "agent-readiness",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "agent-crawler-check": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/chmod-cli.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,58 @@
+name: Agent Crawler Check
+description: Check AI crawler access, llms.txt, and Markdown agent-readiness for a URL.
+author: mdspot
+branding:
+  icon: search
+  color: blue
+inputs:
+  url:
+    description: Domain or URL to check
+    required: true
+  fail-below:
+    description: Fail the step if the score is below this threshold (0-100)
+    required: false
+    default: ""
+  timeout:
+    description: Request timeout in milliseconds
+    required: false
+    default: "10000"
+  user-agent:
+    description: User-Agent header sent with outbound requests
+    required: false
+    default: ""
+  json:
+    description: Print machine-readable JSON instead of the terminal report
+    required: false
+    default: "false"
+outputs:
+  score:
+    description: Agent-readiness score from 0 to 100
+    value: ${{ steps.check.outputs.score }}
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+    - name: Install and build
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        if [ -f package-lock.json ]; then
+          npm ci
+        else
+          npm install
+        fi
+        npm run build
+    - name: Run agent-crawler-check
+      id: check
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_FAIL_BELOW: ${{ inputs.fail-below }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_USER_AGENT: ${{ inputs.user-agent }}
+        INPUT_JSON: ${{ inputs.json }}
+      run: node scripts/run-action.mjs
