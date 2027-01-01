@@ -1,5 +1,6 @@
 import {
   AI_CRAWLERS,
+  getCrawlerInfo,
   type AccessDecision,
   type BotAccess,
   type ParsedRobots,
@@ -160,6 +161,17 @@ export function evaluatePathAccess(
   };
 }
 
+function withCrawlerMetadata(access: BotAccess): BotAccess {
+  const info = getCrawlerInfo(access.bot);
+  if (!info) return access;
+  return {
+    ...access,
+    vendor: info.vendor,
+    purpose: info.purpose,
+    honorsRobotsTxt: info.honorsRobotsTxt,
+  };
+}
+
 export function evaluateBotAccess(
   parsed: ParsedRobots,
   bot: string,
@@ -169,13 +181,13 @@ export function evaluateBotAccess(
   const rules = groups.flatMap((group) => group.rules);
   const { decision, matchedRule } = evaluatePathAccess(rules, path);
 
-  return {
+  return withCrawlerMetadata({
     bot,
     explicit,
     matchedUserAgent,
     decision,
     matchedRule,
-  };
+  });
 }
 
 export function auditBots(parsed: ParsedRobots, path: string): BotAccess[] {
@@ -184,21 +196,25 @@ export function auditBots(parsed: ParsedRobots, path: string): BotAccess[] {
 }
 
 export function defaultAllowBots(): BotAccess[] {
-  return [...AI_CRAWLERS, "*"].map((bot) => ({
-    bot,
-    explicit: false,
-    matchedUserAgent: null,
-    decision: "allow" as const,
-    matchedRule: null,
-  }));
+  return [...AI_CRAWLERS, "*"].map((bot) =>
+    withCrawlerMetadata({
+      bot,
+      explicit: false,
+      matchedUserAgent: null,
+      decision: "allow" as const,
+      matchedRule: null,
+    }),
+  );
 }
 
 export function defaultDisallowBots(): BotAccess[] {
-  return [...AI_CRAWLERS, "*"].map((bot) => ({
-    bot,
-    explicit: false,
-    matchedUserAgent: null,
-    decision: "disallow" as const,
-    matchedRule: null,
-  }));
+  return [...AI_CRAWLERS, "*"].map((bot) =>
+    withCrawlerMetadata({
+      bot,
+      explicit: false,
+      matchedUserAgent: null,
+      decision: "disallow" as const,
+      matchedRule: null,
+    }),
+  );
 }

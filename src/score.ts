@@ -1,6 +1,8 @@
 import { llmsContentTypeOk } from "./llms.js";
 import type {
+  BotAccess,
   CheckResult,
+  CrawlerPurpose,
   DiscoveryAudit,
   Finding,
   LlmsAudit,
@@ -8,6 +10,7 @@ import type {
   MarkdownAudit,
   RobotsAudit,
 } from "./types.js";
+import { getCrawlerInfo } from "./types.js";
 
 function finding(
   partial: Omit<Finding, "deduction"> & { deduction?: number },
@@ -15,6 +18,89 @@ function finding(
   return {
     ...partial,
     deduction: partial.status === "pass" ? 0 : (partial.deduction ?? 0),
+  };
+}
+
+function crawlerImpact(bot: BotAccess): {
+  status: Finding["status"];
+  deduction: number;
+  note: string;
+  allowNote: string;
+  suggestion: string;
+} {
+  if (bot.bot === "*") {
+    return {
+      status: "fail",
+      deduction: 4,
+      note: "",
+      allowNote: "",
+      suggestion:
+        "If crawlers should read this URL, add a more specific Allow rule or remove the matching Disallow for User-agent: *.",
+    };
+  }
+
+  const info = getCrawlerInfo(bot.bot);
+  const purpose: CrawlerPurpose | undefined = bot.purpose ?? info?.purpose;
+  const honors = bot.honorsRobotsTxt ?? info?.honorsRobotsTxt;
+  const vendor = bot.vendor ?? info?.vendor;
+  const label = vendor ? `${bot.bot} (${vendor})` : bot.bot;
+
+  if (purpose === "user-triggered" && honors === false) {
+    return {
+      status: "warn",
+      deduction: 0,
+      note: ` ${label} is user-triggered and the vendor says robots.txt may not apply, so this rule may not stop fetches and does not change the score.`,
+      allowNote: ` ${label} is user-triggered; the vendor says robots.txt may not apply.`,
+      suggestion: `A robots.txt Disallow may not stop ${bot.bot}. Use authentication or network controls if those user-triggered fetches must be blocked.`,
+    };
+  }
+
+  if (purpose === "search-index") {
+    return {
+      status: "fail",
+      deduction: 3,
+      note: ` Blocking this search-index bot can reduce AI search visibility.`,
+      allowNote: ` This search-index bot supports AI search visibility.`,
+      suggestion: `If ${bot.bot} should index this URL for AI search, add a more specific Allow rule or remove the matching Disallow for that user-agent.`,
+    };
+  }
+
+  if (purpose === "training") {
+    return {
+      status: "warn",
+      deduction: 1,
+      note: ` Blocking this training bot opts the site out of that training crawl and does not by itself reduce AI search visibility.`,
+      allowNote: ` This training bot does not control AI search visibility.`,
+      suggestion: `Leave ${bot.bot} disallowed if you want to opt out of training. Allow it only if training use is intended.`,
+    };
+  }
+
+  if (purpose === "ads") {
+    return {
+      status: "warn",
+      deduction: 1,
+      note: ` Blocking this ads bot can prevent ad landing-page review; it does not control AI search visibility.`,
+      allowNote: ` This ads bot is used for ad landing-page checks.`,
+      suggestion: `If you submit ads that use this URL as a landing page, allow ${bot.bot}.`,
+    };
+  }
+
+  if (purpose === "user-triggered") {
+    return {
+      status: "warn",
+      deduction: 1,
+      note: ` Blocking this user-triggered fetcher can stop live answer fetches that honor robots.txt.`,
+      allowNote: ` This user-triggered fetcher honors robots.txt.`,
+      suggestion: `If ${bot.bot} should fetch this URL for user questions, add a more specific Allow rule or remove the matching Disallow.`,
+    };
+  }
+
+  return {
+    status: "warn",
+    deduction: 1,
+    note: ` Blocking this bot does not control general AI search visibility.`,
+    allowNote: "",
+    suggestion: `If ${bot.bot} should read this URL, add a more specific Allow rule or remove the matching Disallow for that user-agent.`,
   };
 }
 
@@ -76,16 +162,17 @@ function robotsFindings(robots: RobotsAudit): Finding[] {
 
   for (const bot of robots.bots) {
     const id = `robots.bot.${bot.bot === "*" ? "star" : bot.bot}`;
+    const impact = crawlerImpact(bot);
     if (unavailable && bot.decision === "disallow") {
       findings.push(
         finding({
           id,
           category: "robots",
-          status: "fail",
-          message: `${bot.bot} is treated as blocked because robots.txt could not be read.`,
+          status: impact.status,
+          message: `${bot.bot} is treated as blocked because robots.txt could not be read.${impact.note}`,
           suggestion:
             "Restore /robots.txt so crawlers can read an explicit access policy.",
-          deduction: bot.bot === "*" ? 4 : 2,
+          deduction: impact.deduction,
         }),
       );
       continue;
@@ -104,10 +191,10 @@ function robotsFindings(robots: RobotsAudit): Finding[] {
         finding({
           id,
           category: "robots",
-          status: "fail",
-          message: `${bot.bot} is disallowed from ${robots.targetPath} (${via}; matched ${rule}).`,
-          suggestion: `If ${bot.bot} should read this URL, add a more specific Allow rule or remove the matching Disallow for that user-agent.`,
-          deduction: bot.bot === "*" ? 4 : 2,
+          status: impact.status,
+          message: `${bot.bot} is disallowed from ${robots.targetPath} (${via}; matched ${rule}).${impact.note}`,
+          suggestion: impact.suggestion,
+          deduction: impact.deduction,
         }),
       );
     } else {
@@ -121,7 +208,7 @@ function robotsFindings(robots: RobotsAudit): Finding[] {
           id,
           category: "robots",
           status: "pass",
-          message: `${bot.bot} is allowed to fetch ${robots.targetPath} (${via}).`,
+          message: `${bot.bot} is allowed to fetch ${robots.targetPath} (${via}).${impact.allowNote}`,
         }),
       );
     }

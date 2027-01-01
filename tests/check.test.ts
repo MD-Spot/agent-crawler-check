@@ -42,6 +42,10 @@ describe("check", () => {
     expect(result.url).toBe("https://example.com/");
     expect(result.score).toBe(100);
     expect(result.robots.bots.find((bot) => bot.bot === "GPTBot")?.decision).toBe("allow");
+    expect(result.robots.bots.find((bot) => bot.bot === "OAI-AdsBot")?.purpose).toBe("ads");
+    expect(result.robots.bots.find((bot) => bot.bot === "DuckAssistBot")?.vendor).toBe(
+      "DuckDuckGo",
+    );
     expect(result.llms.llmsTxt.hasH1).toBe(true);
     expect(result.markdown.negotiated).toBe(true);
     expect(result.discovery.canonical).toBe("https://example.com/");
@@ -72,6 +76,9 @@ describe("check", () => {
     expect(result.score).toBeLessThan(70);
     expect(result.robots.bots.find((bot) => bot.bot === "GPTBot")?.decision).toBe("disallow");
     expect(result.robots.bots.find((bot) => bot.bot === "ClaudeBot")?.decision).toBe("allow");
+    expect(result.robots.bots.find((bot) => bot.bot === "ChatGPT-User")?.honorsRobotsTxt).toBe(
+      false,
+    );
     expect(result.llms.llmsTxt.present).toBe(false);
     expect(result.discovery.noindex).toBe(true);
     expect(result.discovery.noai).toBe(true);
