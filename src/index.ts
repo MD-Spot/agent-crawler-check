@@ -15,15 +15,19 @@ export { parseArgs, runCli, helpText } from "./cli.js";
 export { normalizeTargetUrl, markdownMirrorCandidates } from "./url.js";
 export {
   AI_CRAWLERS,
+  AI_CRAWLER_CATALOG,
   DEFAULT_TIMEOUT_MS,
   DEFAULT_USER_AGENT,
+  getCrawlerInfo,
 } from "./types.js";
 export type {
   AccessDecision,
   AiCrawler,
+  AiCrawlerInfo,
   BotAccess,
   CheckOptions,
   CheckResult,
+  CrawlerPurpose,
   DiscoveryAudit,
   Finding,
   FindingCategory,

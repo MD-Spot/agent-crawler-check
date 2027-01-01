@@ -19,7 +19,7 @@ export interface CliArgs {
   version: boolean;
 }
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 export function helpText(): string {
   return `agent-crawler-check — check AI crawler access, llms.txt, and Markdown agent-readiness
